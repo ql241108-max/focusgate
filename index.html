@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FocusGate" />
+  <link rel="manifest" href="manifest.json" />
+  <title>FocusGate — Quản Lý Mở Khóa App Bằng Nhiệm Vụ &amp; Tập Luyện</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, #090d16 48%, #05070c 100%);
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      backdrop-filter: blur(12px);
+    }
+    .app-card {
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .app-card:hover {
+      transform: translateY(-2px);
+    }
+    .toast-enter {
+      animation: toastSlide 0.25s ease-out forwards;
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translate(-50%, 16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .modal-fade {
+      animation: modalIn 0.18s ease-out forwards;
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .rep-pulse {
+      animation: repPop 0.22s ease-out;
+    }
+    @keyframes repPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.14); }
+      100% { transform: scale(1); }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-500/30 selection:text-sky-100">
+  <div class="max-w-3xl mx-auto px-3.5 sm:px-5 pt-4 pb-24">
+    <!-- Top Header -->
+    <header class="glass rounded-2xl p-4 mb-4 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 text-slate-950 font-extrabold text-lg shadow-lg shadow-sky-500/20">🛡️</span>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">FocusGate</h1>
+            <p class="text-xs text-slate-400 truncate">Tập luyện hoặc trả lời câu hỏi để mở khóa ứng dụng</p>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="soundToggleBtn" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 text-slate-200 transition" title="Bật/tắt âm thanh">
+          🔊 Âm thanh
+        </button>
+        <button type="button" id="openAddAppBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 transition shadow-md shadow-sky-500/20">
+          + Thêm App
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="glass rounded-2xl p-1.5 mb-5 grid grid-cols-3 gap-1.5" role="tablist" aria-label="Điều hướng FocusGate">
+      <button type="button" class="nav-tab active py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition bg-sky-500/20 text-sky-300 border border-sky-400/30" data-view="apps">
+        📱 Ứng dụng
+      </button>
+      <button type="button" class="nav-tab py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent" data-view="bank">
+        📚 Câu hỏi (<span id="bankCountBadge">0</span>)
+      </button>
+      <button type="button" class="nav-tab py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent" data-view="guide">
+        📊 Thống kê &amp; Gắn ĐT
+      </button>
+    </nav>
+
+    <!-- VIEW 1: MANAGED APPS LAUNCHER -->
+    <section id="view-apps" class="space-y-4">
+      <!-- Active Unlocked Banner -->
+      <div id="activeUnlocksBanner" class="hidden glass rounded-2xl p-3.5 border-emerald-500/35 bg-emerald-950/30">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-emerald-300">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="activeUnlocksText">Đang mở khóa tạm thời</span>
+          </div>
+          <button type="button" id="lockAllNowBtn" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/30 transition">
+            🔒 Khóa tất cả ngay
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Filter & Info -->
+      <div class="flex items-center justify-between gap-2 flex-wrap px-1">
+        <p class="text-xs sm:text-sm text-slate-400">Chạm vào ứng dụng đang khóa để hoàn thành bài tập hoặc câu hỏi mở khóa.</p>
+        <div class="flex items-center gap-1.5">
+          <button type="button" class="app-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30" data-filter="all">Tất cả</button>
+          <button type="button" class="app-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800/80 text-slate-400 border border-slate-700" data-filter="locked">Đang khóa</button>
+          <button type="button" class="app-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800/80 text-slate-400 border border-slate-700" data-filter="unlocked">Đang mở</button>
+        </div>
+      </div>
+
+      <!-- Apps Grid -->
+      <div id="appsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+
+      <!-- Workout Quick-Test Hub -->
+      <div class="glass rounded-2xl p-4 border-indigo-400/25 bg-indigo-950/20 space-y-3">
+        <div class="flex items-start justify-between gap-3 flex-wrap">
+          <div class="space-y-1">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+              💪 KHO BÀI TẬP THỂ CHẤT (CAMERA AI + NHỊP DẪN)
+            </div>
+            <h3 class="text-sm font-bold text-white">Hít đất • Gập bụng • Kéo xà • Squat • Jumping Jacks • Plank</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Hỗ trợ cả <strong>Camera AI tự đếm chuyển động</strong> lẫn <strong>Chế độ Nhịp dẫn / Chạm / Phím Space</strong>. Bấm <strong>⚙️</strong> trên từng app để gắn bài tập bất kỳ, hoặc chọn nhanh bên dưới để tập thử ngay:
+            </p>
+          </div>
+        </div>
+        <div id="quickWorkoutChips" class="flex flex-wrap gap-2"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: QUESTION & VOCAB BANK -->
+    <section id="view-bank" class="hidden space-y-4">
+      <div class="glass rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white">Thêm câu hỏi / từ vựng mở khóa</h2>
+            <p class="text-xs text-slate-400">Các câu hỏi này sẽ xuất hiện ngẫu nhiên khi bạn bấm mở ứng dụng dùng nhiệm vụ câu hỏi.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer transition">
+              📥 Nhập JSON
+              <input type="file" id="importBankInput" accept=".json" class="hidden" />
+            </label>
+            <button type="button" id="exportBankBtn" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+              📤 Xuất JSON
+            </button>
+          </div>
+        </div>
+
+        <form id="addQuestionForm" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="sm:col-span-2">
+              <label for="qTextInput" class="block text-xs font-semibold text-slate-300 mb-1">Câu hỏi / Từ vựng</label>
+              <input id="qTextInput" type="text" required maxlength="220" placeholder="Vd: Từ 'Resilient' có nghĩa là gì?" class="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700/90 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+            </div>
+            <div>
+              <label for="qDeckInput" class="block text-xs font-semibold text-slate-300 mb-1">Chủ đề</label>
+              <select id="qDeckInput" class="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700/90 text-sm text-white focus:outline-none focus:border-sky-400">
+                <option value="vocab">Từ vựng Tiếng Anh</option>
+                <option value="uni">Kiến thức Đại học &amp; Logic</option>
+                <option value="custom">Tự tạo</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input id="qOpt0" type="text" required placeholder="Đáp án A" class="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700/90 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+            <input id="qOpt1" type="text" required placeholder="Đáp án B" class="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700/90 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+            <input id="qOpt2" type="text" required placeholder="Đáp án C" class="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700/90 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+            <input id="qOpt3" type="text" required placeholder="Đáp án D" class="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700/90 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+          </div>
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div class="flex items-center gap-2">
+              <label for="qAnswerSelect" class="text-xs font-semibold text-slate-300">Đáp án đúng:</label>
+              <select id="qAnswerSelect" class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-bold text-emerald-300 focus:outline-none focus:border-sky-400">
+                <option value="0">Đáp án A</option>
+                <option value="1">Đáp án B</option>
+                <option value="2">Đáp án C</option>
+                <option value="3">Đáp án D</option>
+              </select>
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 transition">
+              + Lưu câu hỏi
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="glass rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
+          <h3 class="text-sm font-bold text-white">Danh sách câu hỏi hiện có</h3>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" class="deck-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30" data-deck="all">Tất cả</button>
+            <button type="button" class="deck-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700" data-deck="vocab">Từ vựng</button>
+            <button type="button" class="deck-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700" data-deck="uni">Đại học</button>
+            <button type="button" class="deck-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700" data-deck="custom">Tự tạo</button>
+          </div>
+        </div>
+        <div id="questionBankList" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: STATS & PHONE INTEGRATION GUIDE -->
+    <section id="view-guide" class="hidden space-y-4">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-xs text-slate-400">Lần vượt cổng</div>
+          <div id="statUnlocks" class="text-2xl font-extrabold text-sky-300 mt-1">0</div>
+        </div>
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-xs text-slate-400">Tổng rep đã tập</div>
+          <div id="statReps" class="text-2xl font-extrabold text-amber-300 mt-1">0</div>
+        </div>
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-xs text-slate-400">Câu trả lời đúng</div>
+          <div id="statCorrect" class="text-2xl font-extrabold text-emerald-300 mt-1">0</div>
+        </div>
+        <div class="glass rounded-2xl p-3.5">
+          <div class="text-xs text-slate-400">Lần dừng lại kịp</div>
+          <div id="statResisted" class="text-2xl font-extrabold text-violet-300 mt-1">0</div>
+        </div>
+      </div>
+
+      <!-- Workout Breakdown Stats -->
+      <div class="glass rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h3 class="text-sm font-bold text-white">💪 Thành tích tập luyện tích lũy</h3>
+          <span id="statMinutesPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-400/25">Tổng thời gian mở: 0p</span>
+        </div>
+        <div id="workoutStatsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <div class="glass rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h2 class="text-sm sm:text-base font-bold text-white">Cách gắn tự động lên điện thoại thật</h2>
+          <div class="flex items-center gap-1.5">
+            <button type="button" class="os-guide-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30" data-os="ios">🍎 iPhone (Phím tắt)</button>
+            <button type="button" class="os-guide-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700" data-os="android">🤖 Android</button>
+          </div>
+        </div>
+
+        <div id="guideIos" class="space-y-2 text-xs sm:text-sm text-slate-300 leading-relaxed">
+          <p class="text-slate-400">Trên iPhone không cần cài app ngoài — dùng sẵn ứng dụng <strong>Phím tắt (Shortcuts)</strong> của Apple:</p>
+          <ol class="list-decimal pl-5 space-y-1.5">
+            <li>Đưa trang web FocusGate này lên mạng (ví dụ gắn thành 1 đường dẫn riêng trên Render).</li>
+            <li>Mở app <strong>Phím tắt → Tự động hóa → Tạo mục tự động hóa cá nhân → Ứng dụng</strong>.</li>
+            <li>Chọn app muốn chặn (vd: <strong>TikTok</strong>) → chọn <em>Được mở</em> → <strong>Chạy ngay lập tức</strong>.</li>
+            <li>Thêm tác vụ <strong>Mở URL</strong> trỏ tới link FocusGate kèm mã app (vd: <code class="px-1.5 py-0.5 rounded bg-slate-900 text-sky-300">.../gate?open=tiktok</code>) để tự động bật cổng nhiệm vụ mỗi khi bạn bấm TikTok.</li>
+          </ol>
+        </div>
+
+        <div id="guideAndroid" class="hidden space-y-2 text-xs sm:text-sm text-slate-300 leading-relaxed">
+          <p class="text-slate-400">Trên Android bạn có 2 cách dùng thực tế:</p>
+          <ol class="list-decimal pl-5 space-y-1.5">
+            <li><strong>Cách nhanh (không cần build APK):</strong> Cài FocusGate ra màn hình chính (PWA) và dùng <strong>MacroDroid</strong> đặt rule: <em>Khi mở TikTok/Facebook → Mở URL FocusGate</em>.</li>
+            <li><strong>Cách chặn cứng tuyệt đối:</strong> Đóng gói logic này thành app Android Kotlin dùng <em>AccessibilityService</em> + lớp phủ toàn màn hình (Overlay) để tự động khóa cứng mọi app khác.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="glass rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <h3 class="text-sm font-bold text-white">Nhật ký mở khóa gần đây</h3>
+          <button type="button" id="resetStatsBtn" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Đặt lại thống kê</button>
+        </div>
+        <div id="historyLogList" class="space-y-2 text-xs text-slate-400"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL 1: MISSION GATE (QUIZ / WORKOUT / COMBO) -->
+  <div id="missionModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3.5">
+    <div class="modal-fade glass w-full max-w-md rounded-2xl p-5 border-sky-400/30 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="gateAppIcon" class="w-11 h-11 rounded-2xl bg-slate-800 flex items-center justify-center text-2xl shrink-0">📱</div>
+          <div class="min-w-0">
+            <div id="gateEyebrow" class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Cổng Nhiệm Vụ</div>
+            <h2 id="gateAppTitle" class="text-base font-extrabold text-white truncate">Mở khóa TikTok</h2>
+            <p id="gateAppSub" class="text-xs text-slate-400">Hoàn thành để dùng tạm trong 15 phút</p>
+          </div>
+        </div>
+        <button type="button" id="closeGateBtn" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-sm font-bold" aria-label="Đóng">✕</button>
+      </div>
+
+      <!-- QUIZ MISSION BODY -->
+      <div id="gateQuizBody" class="hidden space-y-3.5">
+        <div class="flex items-center justify-between text-xs">
+          <span id="gateProgressLabel" class="font-semibold text-sky-300">Câu 1 / 2</span>
+          <span id="gateDeckTag" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Từ vựng</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+          <div id="gateProgressBar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+          <p id="gateQuestionText" class="text-sm sm:text-base font-bold text-white leading-snug"></p>
+        </div>
+
+        <div id="gateOptionsGrid" class="space-y-2"></div>
+
+        <div id="gateFeedbackBox" class="hidden p-3 rounded-xl text-xs font-medium leading-relaxed"></div>
+
+        <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+          <button type="button" id="resistAppBtn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 transition">
+            ✋ Thôi không mở nữa
+          </button>
+          <button type="button" id="nextQuizBtn" class="hidden px-4 py-2 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 transition">
+            Câu tiếp theo →
+          </button>
+        </div>
+      </div>
+
+      <!-- WORKOUT MISSION BODY (PUSHUP / SITUP / PULLUP / SQUAT / JUMPING JACK / PLANK) -->
+      <div id="gateWorkoutBody" class="hidden space-y-3.5">
+        <!-- Exercise Header + Mode Switcher -->
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <span id="wkExIcon" class="text-xl">💪</span>
+            <div>
+              <div id="wkExName" class="text-sm font-extrabold text-white">Hít đất (Push-ups)</div>
+              <div id="wkExTip" class="text-[11px] text-slate-400">Giữ lưng thẳng, siết bụng, khuỷu tay khép 45°.</div>
+            </div>
+          </div>
+          <div id="wkModeSwitch" class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+            <button type="button" class="wk-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-500/20 text-sky-300" data-wmode="guided">👆 Chạm / Nhịp</button>
+            <button type="button" class="wk-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white" data-wmode="camera">📷 Camera AI</button>
+          </div>
+        </div>
+
+        <!-- Progress Bar & Big Counter -->
+        <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 text-center space-y-2">
+          <div id="wkCueBadge" class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+            Sẵn sàng vào tư thế!
+          </div>
+          <div class="flex items-baseline justify-center gap-1.5">
+            <span id="wkCurrentNum" class="text-5xl font-black text-white tabular-nums">0</span>
+            <span id="wkTargetLabel" class="text-lg font-bold text-slate-400">/ 15 cái</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div id="wkProgressBar" class="h-full bg-gradient-to-r from-indigo-400 via-sky-400 to-emerald-400 transition-all duration-200" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- GUIDED / MANUAL TAP MODE -->
+        <div id="wkGuidedPane" class="space-y-2.5">
+          <!-- Rep Controls -->
+          <div id="wkRepControls" class="space-y-2">
+            <button type="button" id="wkTapRepBtn" class="w-full py-4 px-4 rounded-2xl text-sm sm:text-base font-extrabold bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-slate-950 shadow-lg shadow-sky-500/20 active:scale-[0.98] transition">
+              +1 Cái (Chạm màn hình hoặc phím Space)
+            </button>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="wkAutoPacerBtn" class="py-2 px-3 rounded-xl text-xs font-semibold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 transition">
+                ⏱️ Bật máy nhịp tự đếm
+              </button>
+              <button type="button" id="wkUndoRepBtn" class="py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+                ↺ Trừ 1 cái
+              </button>
+            </div>
+          </div>
+
+          <!-- Plank Timer Controls -->
+          <div id="wkPlankControls" class="hidden space-y-2">
+            <button type="button" id="wkPlankToggleBtn" class="w-full py-3.5 px-4 rounded-2xl text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-sky-500 hover:from-emerald-400 hover:to-sky-400 text-slate-950 shadow-lg shadow-emerald-500/20 transition">
+              ▶ Bắt đầu giữ Plank
+            </button>
+          </div>
+        </div>
+
+        <!-- CAMERA AI MOTION COUNTER MODE -->
+        <div id="wkCameraPane" class="hidden space-y-2.5">
+          <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-700 aspect-[4/3] flex items-center justify-center">
+            <video id="wkCameraVideo" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1] hidden"></video>
+            <canvas id="wkMotionCanvas" class="hidden"></canvas>
+            <div id="wkCamZoneOverlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div class="w-2/3 h-2/3 rounded-2xl border-2 border-dashed border-sky-400/80 shadow-[0_0_20px_rgba(56,189,248,0.25)]"></div>
+            </div>
+            <div id="wkCamPlaceholder" class="p-4 text-center space-y-2">
+              <div class="text-3xl">📷</div>
+              <p id="wkCamStatusText" class="text-xs text-slate-300">Đặt điện thoại sao cho cơ thể nằm trong khung đứt nét — AI sẽ tự đo biên độ chuyển động lên/xuống để đếm rep.</p>
+              <button type="button" id="wkStartCamBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 transition">
+                Bật Camera tự đếm
+              </button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-slate-400">Mức chuyển động:</span>
+            <div class="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div id="wkMotionMeter" class="h-full bg-sky-400 transition-all duration-100" style="width: 0%"></div>
+            </div>
+            <select id="wkCamSensSelect" class="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200">
+              <option value="22">Nhạy cao</option>
+              <option value="32" selected>Nhạy vừa</option>
+              <option value="44">Nhạy thấp</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+          <button type="button" id="resistWorkoutBtn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/30 transition">
+            ✋ Thôi không mở nữa
+          </button>
+          <button type="button" id="switchToQuizFallbackBtn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+            Đổi sang Câu hỏi
+          </button>
+        </div>
+      </div>
+
+      <!-- SUCCESS UNLOCKED BODY -->
+      <div id="gateSuccessBody" class="hidden text-center space-y-3.5 py-2">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-3xl">🔓</div>
+        <div>
+          <h3 id="gateSuccessTitle" class="text-base font-extrabold text-emerald-300">Đã mở khóa thành công!</h3>
+          <p id="gateSuccessDesc" class="text-xs text-slate-300 mt-1">App sẽ tự động khóa lại sau 15 phút.</p>
+        </div>
+        <div class="flex flex-col gap-2">
+          <a id="gateLaunchLink" href="https://www.tiktok.com" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition inline-block">
+            🚀 Mở ứng dụng ngay
+          </a>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="simulateExpireBtn" class="py-2 px-3 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-400/30 transition">
+              ⏩ Thử hết giờ (5 giây)
+            </button>
+            <button type="button" id="doneGateBtn" class="py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+              Quay lại danh sách
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: ADD / EDIT APP -->
+  <div id="appFormModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3.5">
+    <div class="modal-fade glass w-full max-w-md rounded-2xl p-5 border-slate-700 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="appFormTitle" class="text-base font-extrabold text-white">Thêm ứng dụng quản lý</h2>
+        <button type="button" id="closeAppFormBtn" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-sm font-bold">✕</button>
+      </div>
+      <form id="manageAppForm" class="space-y-3">
+        <input type="hidden" id="editAppId" />
+        <div class="grid grid-cols-4 gap-2.5">
+          <div>
+            <label for="appIconInput" class="block text-xs font-semibold text-slate-300 mb-1">Biểu tượng</label>
+            <input id="appIconInput" type="text" maxlength="4" value="📱" required class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-center text-lg text-white focus:outline-none focus:border-sky-400" />
+          </div>
+          <div class="col-span-3">
+            <label for="appNameInput" class="block text-xs font-semibold text-slate-300 mb-1">Tên ứng dụng</label>
+            <input id="appNameInput" type="text" maxlength="30" required placeholder="Vd: TikTok, Shopee, Game..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-400" />
+          </div>
+        </div>
+        <div>
+          <label for="appUrlInput" class="block text-xs font-semibold text-slate-300 mb-1">Đường dẫn mở app (URL hoặc Deep Link)</label>
+          <input id="appUrlInput" type="text" placeholder="Vd: https://www.tiktok.com hoặc tiktok://" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="appMissionType" class="block text-xs font-semibold text-slate-300 mb-1">Loại nhiệm vụ</label>
+            <select id="appMissionType" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-sky-400">
+              <option value="quiz">🧠 Trả lời câu hỏi</option>
+              <option value="workout">💪 Tập luyện thể chất</option>
+              <option value="combo">🔥 Kết hợp (Tập + 1 câu hỏi)</option>
+            </select>
+          </div>
+          <div>
+            <label for="appUnlockMins" class="block text-xs font-semibold text-slate-300 mb-1">Mở khóa tạm thời</label>
+            <select id="appUnlockMins" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-sky-400">
+              <option value="5">5 phút</option>
+              <option value="10">10 phút</option>
+              <option value="15" selected>15 phút</option>
+              <option value="30">30 phút</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="appExerciseRow" class="hidden">
+          <label for="appExerciseSelect" class="block text-xs font-semibold text-slate-300 mb-1">Chọn bài tập thể chất</label>
+          <select id="appExerciseSelect" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-sky-400">
+            <option value="pushup">💪 Hít đất (Push-ups)</option>
+            <option value="situp">🔥 Gập bụng (Sit-ups / Crunches)</option>
+            <option value="pullup">🏋️ Kéo xà (Pull-ups)</option>
+            <option value="squat">🦵 Squat (Ngồi xổm)</option>
+            <option value="jumping_jack">⚡ Jumping Jacks (Bật nhảy)</option>
+            <option value="plank">🧱 Plank (Giữ bụng theo giây)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label id="appReqCountLabel" for="appReqCount" class="block text-xs font-semibold text-slate-300 mb-1">Số câu hỏi / Số cái</label>
+            <input id="appReqCount" type="number" min="1" max="120" value="15" required class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-sky-400" />
+          </div>
+          <div id="appDeckCol">
+            <label for="appDeckSelect" class="block text-xs font-semibold text-slate-300 mb-1">Bộ câu hỏi</label>
+            <select id="appDeckSelect" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-sky-400">
+              <option value="all">Tất cả chủ đề</option>
+              <option value="vocab">Từ vựng Tiếng Anh</option>
+              <option value="uni">Kiến thức Đại học</option>
+              <option value="custom">Tự tạo</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-between gap-2">
+          <button type="button" id="deleteAppBtn" class="hidden px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-400/30 transition">
+            Xóa app
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" id="cancelAppFormBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Hủy</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 transition">Lưu cấu hình</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 border border-sky-400/40 text-xs sm:text-sm font-semibold text-white shadow-2xl max-w-[92vw] text-center"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEYS = {
+        apps: 'fg_apps_v2',
+        questions: 'fg_questions_v1',
+        stats: 'fg_stats_v2',
+        sound: 'fg_sound_v1',
+      };
+
+      const WORKOUT_CATALOG = {
+        pushup: {
+          id: 'pushup',
+          name: 'Hít đất (Push-ups)',
+          shortName: 'Hít đất',
+          icon: '💪',
+          mode: 'rep',
+          unit: 'cái',
+          defaultTarget: 15,
+          cueDown: 'Hạ ngực sát sàn, khuỷu tay khép 45°...',
+          cueUp: 'Đẩy thẳng tay lên! (+1)',
+          tip: 'Giữ thân thành một đường thẳng, không võng lưng.',
+          repMs: 2200,
+        },
+        situp: {
+          id: 'situp',
+          name: 'Gập bụng (Sit-ups)',
+          shortName: 'Gập bụng',
+          icon: '🔥',
+          mode: 'rep',
+          unit: 'cái',
+          defaultTarget: 20,
+          cueDown: 'Hạ lưng chậm có kiểm soát...',
+          cueUp: 'Thở ra, siết bụng gập lên! (+1)',
+          tip: 'Không dùng tay kéo giật cổ; cảm nhận cơ bụng siết.',
+          repMs: 2200,
+        },
+        pullup: {
+          id: 'pullup',
+          name: 'Kéo xà (Pull-ups)',
+          shortName: 'Kéo xà',
+          icon: '🏋️',
+          mode: 'rep',
+          unit: 'cái',
+          defaultTarget: 8,
+          cueDown: 'Hạ người duỗi thẳng tay có kiểm soát...',
+          cueUp: 'Siết xô kéo cằm vượt qua xà! (+1)',
+          tip: 'Hạn chế đung đưa chân; nếu khó có thể làm nửa nhịp hoặc nhảy hỗ trợ.',
+          repMs: 2800,
+        },
+        squat: {
+          id: 'squat',
+          name: 'Squat (Ngồi xổm)',
+          shortName: 'Squat',
+          icon: '🦵',
+          mode: 'rep',
+          unit: 'cái',
+          defaultTarget: 20,
+          cueDown: 'Đẩy hông ra sau, hạ đùi song song sàn...',
+          cueUp: 'Đạp gót đứng thẳng lên! (+1)',
+          tip: 'Đầu gối mở hướng theo mũi chân, giữ lưng thẳng tự nhiên.',
+          repMs: 2300,
+        },
+        jumping_jack: {
+          id: 'jumping_jack',
+          name: 'Jumping Jacks (Bật nhảy)',
+          shortName: 'Jumping Jacks',
+          icon: '⚡',
+          mode: 'rep',
+          unit: 'cái',
+          defaultTarget: 25,
+          cueDown: 'Thu tay chân khép gọn...',
+          cueUp: 'Bật mở tay chân nhịp đều! (+1)',
+          tip: 'Tiếp đất êm bằng mũi chân, giữ nhịp thở đều.',
+          repMs: 1300,
+        },
+        plank: {
+          id: 'plank',
+          name: 'Plank (Giữ bụng)',
+          shortName: 'Plank',
+          icon: '🧱',
+          mode: 'timer',
+          unit: 'giây',
+          defaultTarget: 30,
+          cueDown: 'Giữ thẳng trục đầu – lưng – gót chân!',
+          cueUp: 'Siết chặt cơ bụng & hít thở đều!',
+          tip: 'Đặt khuỷu tay thẳng dưới vai, không nâng mông quá cao hay võng lưng.',
+          repMs: 1000,
+        },
+      };
+
+      const DEFAULT_APPS = [
+        { id: 'tiktok', name: 'TikTok', icon: '🎵', url: 'https://www.tiktok.com', missionType: 'quiz', exercise: 'pushup', reqCount: 2, deck: 'vocab', unlockMins: 15, unlockedUntil: 0 },
+        { id: 'facebook', name: 'Facebook', icon: '📘', url: 'https://www.facebook.com', missionType: 'workout', exercise: 'pushup', reqCount: 15, deck: 'all', unlockMins: 15, unlockedUntil: 0 },
+        { id: 'instagram', name: 'Instagram', icon: '📸', url: 'https://www.instagram.com', missionType: 'workout', exercise: 'squat', reqCount: 20, deck: 'vocab', unlockMins: 10, unlockedUntil: 0 },
+        { id: 'youtube', name: 'YouTube', icon: '▶️', url: 'https://www.youtube.com', missionType: 'workout', exercise: 'situp', reqCount: 20, deck: 'uni', unlockMins: 30, unlockedUntil: 0 },
+        { id: 'threads', name: 'Threads', icon: '🧵', url: 'https://www.threads.net', missionType: 'combo', exercise: 'plank', reqCount: 30, deck: 'uni', unlockMins: 10, unlockedUntil: 0 },
+        { id: 'game', name: 'Game giải trí', icon: '🎮', url: 'https://poki.com', missionType: 'workout', exercise: 'pullup', reqCount: 8, deck: 'all', unlockMins: 15, unlockedUntil: 0 },
+      ];
+
+      const DEFAULT_QUESTIONS = [
+        { id: 'q1', deck: 'vocab', q: 'Từ "Resilient" trong tiếng Anh mang nghĩa nào sau đây?', options: ['Kiên cường, mau phục hồi', 'Dễ bị tổn thương', 'Chậm chạp, trì trệ', 'Tạm thời, ngắn ngủi'], answer: 0 },
+        { id: 'q2', deck: 'vocab', q: 'Cụm từ "Procrastinate" có nghĩa là gì?', options: ['Lập kế hoạch sớm', 'Trì hoãn công việc', 'Tập trung cao độ', 'Hoàn thành xuất sắc'], answer: 1 },
+        { id: 'q3', deck: 'vocab', q: 'Từ đồng nghĩa gần nhất với "Meticulous" là gì?', options: ['Cẩu thả', 'Tỉ mỉ, cẩn trọng', 'Nóng vội', 'Mơ hồ'], answer: 1 },
+        { id: 'q4', deck: 'vocab', q: 'Từ "Ubiquitous" thường dùng để chỉ điều gì?', options: ['Hiếm gặp', 'Có mặt ở khắp mọi nơi', 'Đắt đỏ', 'Lạc hậu'], answer: 1 },
+        { id: 'q5', deck: 'vocab', q: 'Cụm động từ "Cut back on" có nghĩa là gì?', options: ['Tăng cường thêm', 'Cắt giảm bớt', 'Bắt đầu lại', 'Bỏ qua hoàn toàn'], answer: 1 },
+        { id: 'q6', deck: 'uni', q: 'Phương pháp ôn tập cách quãng (Spaced Repetition) chuẩn gồm các mốc nào?', options: ['1 – 3 – 7 – 14 ngày', 'Chỉ ôn trước thi 1 đêm', 'Đọc lại 5 lần trong 1 giờ', 'Mỗi tháng ôn 1 lần'], answer: 0 },
+        { id: 'q7', deck: 'uni', q: 'Trong kỹ thuật Feynman, cách tốt nhất để kiểm tra bạn đã thực sự hiểu bài là gì?', options: ['Gạch chân kín sách bằng bút nhớ', 'Giải thích lại bằng lời đơn giản cho người chưa biết gì', 'Chép nguyên văn slide vào vở', 'Đọc thầm lại 3 lượt'], answer: 1 },
+        { id: 'q8', deck: 'uni', q: 'Độ phức tạp thời gian của thuật toán Tìm kiếm nhị phân (Binary Search) là bao nhiêu?', options: ['O(n)', 'O(log n)', 'O(n²)', 'O(1)'], answer: 1 },
+        { id: 'q9', deck: 'uni', q: 'Trong Ma trận Eisenhower, việc "Quan trọng nhưng chưa khẩn cấp" nên xử lý thế nào?', options: ['Bỏ qua luôn', 'Lên lịch làm chủ động trước khi thành khẩn cấp', 'Nhờ người khác làm hết', 'Đợi sát deadline mới làm'], answer: 1 },
+        { id: 'q10', deck: 'uni', q: 'Nguyên tắc Active Recall (Chủ động nhớ lại) yêu cầu bạn làm gì?', options: ['Mở sách nhìn đáp án rồi gật gù', 'Gấp tài liệu và tự truy xuất kiến thức từ trí nhớ', 'Nghe nhạc lời to khi đọc', 'Chỉ đọc tóm tắt của người khác'], answer: 1 },
+      ];
+
+      const DEFAULT_STATS = {
+        unlocks: 0,
+        correct: 0,
+        minutes: 0,
+        resisted: 0,
+        workouts: { pushup: 0, situp: 0, pullup: 0, squat: 0, jumping_jack: 0, plank: 0 },
+        logs: [],
+      };
+
+      function loadLS(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return JSON.parse(JSON.stringify(fallback));
+          return JSON.parse(raw);
+        } catch {
+          return JSON.parse(JSON.stringify(fallback));
+        }
+      }
+
+      function saveLS(key, val) {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch {}
+      }
+
+      let apps = loadLS(STORAGE_KEYS.apps, DEFAULT_APPS);
+      let questions = loadLS(STORAGE_KEYS.questions, DEFAULT_QUESTIONS);
+      let stats = loadLS(STORAGE_KEYS.stats, DEFAULT_STATS);
+      if (!stats.workouts) stats.workouts = { pushup: 0, situp: 0, pullup: 0, squat: 0, jumping_jack: 0, plank: 0 };
+      let soundEnabled = loadLS(STORAGE_KEYS.sound, true);
+
+      let activeView = 'apps';
+      let appFilter = 'all';
+      let deckFilter = 'all';
+      let gateState = null;
+      let toastTimer = null;
+
+      // Workout runtime timers & camera handles
+      let pacerTimer = null;
+      let plankTimer = null;
+      let camStream = null;
+      let camAnimFrame = null;
+      let prevFrameData = null;
+      let camMotionPeak = false;
+      let lastRepTimestamp = 0;
+
+      function esc(str) {
+        return String(str || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      function deckName(code) {
+        if (code === 'vocab') return 'Từ vựng Tiếng Anh';
+        if (code === 'uni') return 'Đại học & Logic';
+        if (code === 'custom') return 'Tự tạo';
+        return 'Tất cả chủ đề';
+      }
+
+      function showToast(msg) {
+        const box = document.getElementById('toastBox');
+        box.textContent = msg;
+        box.classList.remove('hidden', 'toast-enter');
+        void box.offsetWidth;
+        box.classList.add('toast-enter');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+      }
+
+      function playChime(type) {
+        if (!soundEnabled) return;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          const ctx = new AC();
+          const now = ctx.currentTime;
+          let notes = [660];
+          if (type === 'unlock') notes = [523.25, 659.25, 783.99];
+          else if (type === 'expire') notes = [440, 349.23];
+          else if (type === 'rep') notes = [740];
+          notes.forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.1);
+            gain.gain.setValueAtTime(type === 'rep' ? 0.06 : 0.08, now + i * 0.1);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + (type === 'rep' ? 0.12 : 0.25));
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.1);
+            osc.stop(now + i * 0.1 + (type === 'rep' ? 0.13 : 0.26));
+          });
+        } catch {}
+      }
+
+      function formatRemaining(ms) {
+        const totalSec = Math.max(0, Math.ceil(ms / 1000));
+        const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+        const s = String(totalSec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function updateSoundButton() {
+        const btn = document.getElementById('soundToggleBtn');
+        btn.textContent = soundEnabled ? '🔊 Âm thanh' : '🔇 Đã tắt tiếng';
+      }
+
+      function switchView(view) {
+        activeView = view;
+        ['apps', 'bank', 'guide'].forEach((v) => {
+          document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+        });
+        document.querySelectorAll('.nav-tab').forEach((btn) => {
+          const isAct = btn.dataset.view === view;
+          btn.className = isAct
+            ? 'nav-tab active py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition bg-sky-500/20 text-sky-300 border border-sky-400/30'
+            : 'nav-tab py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent';
+        });
+        if (view === 'bank') renderQuestionBank();
+        if (view === 'guide') renderStatsAndLogs();
+      }
+
+      function describeAppMission(a) {
+        const ex = WORKOUT_CATALOG[a.exercise || 'pushup'] || WORKOUT_CATALOG.pushup;
+        if (a.missionType === 'workout' || a.missionType === 'pushup') {
+          return `${ex.icon} ${a.reqCount} ${ex.unit} ${ex.shortName}`;
+        }
+        if (a.missionType === 'combo') {
+          return `${ex.icon} ${a.reqCount} ${ex.unit} ${ex.shortName} + 1 câu hỏi`;
+        }
+        return `🧠 Trả lời ${a.reqCount} câu (${deckName(a.deck)})`;
+      }
+
+      function renderQuickWorkoutChips() {
+        const box = document.getElementById('quickWorkoutChips');
+        box.innerHTML = Object.values(WORKOUT_CATALOG).map((ex) => `
+          <button type="button" class="quick-wk-chip px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900/90 hover:bg-indigo-500/25 border border-slate-700 hover:border-indigo-400/50 text-slate-200 transition" data-ex="${ex.id}">
+            ${ex.icon} ${esc(ex.shortName)} (${ex.defaultTarget} ${ex.unit})
+          </button>
+        `).join('');
+        box.querySelectorAll('.quick-wk-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            openQuickWorkoutDemo(btn.dataset.ex);
+          });
+        });
+      }
+
+      function renderApps() {
+        const now = Date.now();
+        const grid = document.getElementById('appsGrid');
+        const activeUnlocked = apps.filter((a) => a.unlockedUntil > now);
+
+        const banner = document.getElementById('activeUnlocksBanner');
+        if (activeUnlocked.length > 0) {
+          banner.classList.remove('hidden');
+          document.getElementById('activeUnlocksText').textContent =
+            `Đang mở khóa ${activeUnlocked.length} app: ` +
+            activeUnlocked.map((a) => `${a.name} (${formatRemaining(a.unlockedUntil - now)})`).join(' • ');
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        const filtered = apps.filter((a) => {
+          const isOpen = a.unlockedUntil > now;
+          if (appFilter === 'locked') return !isOpen;
+          if (appFilter === 'unlocked') return isOpen;
+          return true;
+        });
+
+        if (!filtered.length) {
+          grid.innerHTML = `<div class="sm:col-span-2 glass rounded-2xl p-6 text-center text-xs sm:text-sm text-slate-400">Không có ứng dụng nào trong mục lọc này.</div>`;
+          return;
+        }
+
+        grid.innerHTML = filtered.map((a) => {
+          const isOpen = a.unlockedUntil > now;
+          const remMs = Math.max(0, a.unlockedUntil - now);
+          const totalMs = Math.max(1, (a.unlockMins || 15) * 60000);
+          const pct = Math.min(100, Math.round((remMs / totalMs) * 100));
+          const missionDesc = describeAppMission(a);
+
+          return `
+            <div class="app-card glass rounded-2xl p-4 flex flex-col justify-between gap-3 ${isOpen ? 'border-emerald-400/40 bg-emerald-950/15' : 'border-slate-700/80'}">
+              <div class="flex items-start justify-between gap-2.5">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-12 h-12 rounded-2xl ${isOpen ? 'bg-emerald-500/20 border border-emerald-400/35' : 'bg-slate-800/90 border border-slate-700'} flex items-center justify-center text-2xl shrink-0">
+                    ${esc(a.icon || '📱')}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <h3 class="text-sm sm:text-base font-bold text-white truncate">${esc(a.name)}</h3>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isOpen ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-rose-500/15 text-rose-300 border border-rose-400/25'}">
+                        ${isOpen ? '🔓 Đang mở' : '🔒 Đang khóa'}
+                      </span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5 truncate">${esc(missionDesc)}</p>
+                  </div>
+                </div>
+                <button type="button" class="edit-app-btn px-2 py-1 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0" data-id="${esc(a.id)}" title="Cài đặt app">⚙️</button>
+              </div>
+
+              ${isOpen ? `
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-emerald-300 font-semibold">Tự khóa sau: <span class="font-mono font-bold">${formatRemaining(remMs)}</span></span>
+                    <button type="button" class="quick-expire-btn text-[11px] text-amber-300 hover:underline" data-id="${esc(a.id)}">Thử còn 5s</button>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div class="h-full bg-emerald-400 transition-all duration-500" style="width:${pct}%"></div>
+                  </div>
+                  <div class="flex items-center gap-2 pt-1">
+                    <a href="${esc(a.url || 'https://example.com')}" target="_blank" rel="noopener noreferrer" class="flex-1 text-center py-2 px-3 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition">
+                      🚀 Vào ${esc(a.name)}
+                    </a>
+                    <button type="button" class="lock-one-btn py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition" data-id="${esc(a.id)}">
+                      🔒 Khóa
+                    </button>
+                  </div>
+                </div>
+              ` : `
+                <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
+                  <span class="text-[11px] text-slate-400">Mở tạm: <strong class="text-slate-200">${a.unlockMins} phút</strong></span>
+                  <button type="button" class="start-mission-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 transition shadow-sm shadow-sky-500/20" data-id="${esc(a.id)}">
+                    Làm nhiệm vụ →
+                  </button>
+                </div>
+              `}
+            </div>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('.start-mission-btn').forEach((btn) => {
+          btn.addEventListener('click', () => openMissionGate(btn.dataset.id));
+        });
+        grid.querySelectorAll('.edit-app-btn').forEach((btn) => {
+          btn.addEventListener('click', () => openAppFormModal(btn.dataset.id));
+        });
+        grid.querySelectorAll('.lock-one-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const app = apps.find((x) => x.id === btn.dataset.id);
+            if (!app) return;
+            app.unlockedUntil = 0;
+            saveLS(STORAGE_KEYS.apps, apps);
+            renderApps();
+            showToast(`🔒 Đã khóa lại ${app.name}`);
+          });
+        });
+        grid.querySelectorAll('.quick-expire-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const app = apps.find((x) => x.id === btn.dataset.id);
+            if (!app) return;
+            app.unlockedUntil = Date.now() + 5000;
+            saveLS(STORAGE_KEYS.apps, apps);
+            renderApps();
+            showToast(`⏩ Đã đặt ${app.name} còn 5 giây để test tự động khóa!`);
+          });
+        });
+      }
+
+      // Tick countdown every second and detect auto-relock
+      setInterval(() => {
+        const now = Date.now();
+        let anyExpired = false;
+        let anyRunning = false;
+        apps.forEach((a) => {
+          if (a.unlockedUntil > 0 && a.unlockedUntil <= now) {
+            a.unlockedUntil = 0;
+            anyExpired = true;
+            playChime('expire');
+            showToast(`⏰ Hết giờ dùng ${a.name}! Đã tự động khóa lại.`);
+          } else if (a.unlockedUntil > now) {
+            anyRunning = true;
+          }
+        });
+        if (anyExpired) saveLS(STORAGE_KEYS.apps, apps);
+        if ((anyExpired || anyRunning) && activeView === 'apps') renderApps();
+      }, 1000);
+
+      // ==================== WORKOUT CLEANUP HELPERS ====================
+      function stopWorkoutEngines() {
+        if (pacerTimer) { clearInterval(pacerTimer); pacerTimer = null; }
+        if (plankTimer) { clearInterval(plankTimer); plankTimer = null; }
+        if (camAnimFrame) { cancelAnimationFrame(camAnimFrame); camAnimFrame = null; }
+        if (camStream) {
+          camStream.getTracks().forEach((t) => t.stop());
+          camStream = null;
+        }
+        prevFrameData = null;
+        camMotionPeak = false;
+        const vid = document.getElementById('wkCameraVideo');
+        if (vid) {
+          vid.srcObject = null;
+          vid.classList.add('hidden');
+        }
+        document.getElementById('wkCamZoneOverlay')?.classList.add('hidden');
+        document.getElementById('wkCamPlaceholder')?.classList.remove('hidden');
+        const pacerBtn = document.getElementById('wkAutoPacerBtn');
+        if (pacerBtn) pacerBtn.textContent = '⏱️ Bật máy nhịp tự đếm';
+        const plankBtn = document.getElementById('wkPlankToggleBtn');
+        if (plankBtn) plankBtn.textContent = '▶ Bắt đầu giữ Plank';
+        const meter = document.getElementById('wkMotionMeter');
+        if (meter) meter.style.width = '0%';
+      }
+
+      function setWorkoutModeUI(mode) {
+        stopWorkoutEngines();
+        if (gateState) gateState.workoutMode = mode;
+        document.querySelectorAll('.wk-mode-btn').forEach((b) => {
+          const act = b.dataset.wmode === mode;
+          b.className = act
+            ? 'wk-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-500/20 text-sky-300'
+            : 'wk-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white';
+        });
+        document.getElementById('wkGuidedPane').classList.toggle('hidden', mode !== 'guided');
+        document.getElementById('wkCameraPane').classList.toggle('hidden', mode !== 'camera');
+      }
+
+      function updateWorkoutCounterUI(pop = false) {
+        if (!gateState || gateState.mode !== 'workout') return;
+        const ex = WORKOUT_CATALOG[gateState.exerciseId] || WORKOUT_CATALOG.pushup;
+        const curEl = document.getElementById('wkCurrentNum');
+        curEl.textContent = String(gateState.wkDone);
+        if (pop) {
+          curEl.classList.remove('rep-pulse');
+          void curEl.offsetWidth;
+          curEl.classList.add('rep-pulse');
+        }
+        document.getElementById('wkTargetLabel').textContent = `/ ${gateState.wkTarget} ${ex.unit}`;
+        const pct = Math.min(100, Math.round((gateState.wkDone / Math.max(1, gateState.wkTarget)) * 100));
+        document.getElementById('wkProgressBar').style.width = `${pct}%`;
+      }
+
+      function incrementWorkoutProgress(amount = 1, bypassCooldown = false) {
+        if (!gateState || gateState.mode !== 'workout') return;
+        const now = Date.now();
+        if (!bypassCooldown && now - lastRepTimestamp < 500) return;
+        lastRepTimestamp = now;
+
+        const ex = WORKOUT_CATALOG[gateState.exerciseId] || WORKOUT_CATALOG.pushup;
+        gateState.wkDone = Math.min(gateState.wkTarget, gateState.wkDone + amount);
+        playChime('rep');
+        updateWorkoutCounterUI(true);
+
+        if (gateState.wkDone >= gateState.wkTarget) {
+          stopWorkoutEngines();
+          stats.workouts[ex.id] = (stats.workouts[ex.id] || 0) + gateState.wkTarget;
+          saveLS(STORAGE_KEYS.stats, stats);
+
+          if (gateState.isQuickDemo) {
+            playChime('unlock');
+            stats.logs.unshift({
+              time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+              text: `${ex.icon} Hoàn thành tập thử ${gateState.wkTarget} ${ex.unit} ${ex.shortName}.`,
+            });
+            stats.logs = stats.logs.slice(0, 20);
+            saveLS(STORAGE_KEYS.stats, stats);
+            closeMissionGate();
+            showToast(`🔥 Quá đỉnh! Bạn vừa hoàn thành ${gateState.wkTarget} ${ex.unit} ${ex.shortName}!`);
+            return;
+          }
+
+          if (gateState.afterWorkoutQuiz) {
+            showToast(`✅ Xong ${gateState.wkTarget} ${ex.unit} ${ex.shortName}! Trả lời thêm 1 câu hỏi để mở khóa.`);
+            startQuizPhase(gateState.appId, 1, `${ex.icon} Đã tập ${gateState.wkTarget} ${ex.unit} ${ex.shortName} + trả lời câu hỏi`);
+          } else {
+            unlockGateApp(`${ex.icon} Hoàn thành ${gateState.wkTarget} ${ex.unit} ${ex.shortName}`);
+          }
+        }
+      }
+
+      async function startCameraMotionCounter() {
+        const statusEl = document.getElementById('wkCamStatusText');
+        const vid = document.getElementById('wkCameraVideo');
+        const canvas = document.getElementById('wkMotionCanvas');
+        const placeholder = document.getElementById('wkCamPlaceholder');
+        const overlay = document.getElementById('wkCamZoneOverlay');
+        const meter = document.getElementById('wkMotionMeter');
+        const cue = document.getElementById('wkCueBadge');
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          statusEl.textContent = 'Trình duyệt hiện tại không hỗ trợ Camera. Hãy chuyển sang chế độ Chạm / Nhịp tự đếm.';
+          return;
+        }
+        statusEl.textContent = 'Đang xin quyền bật Camera trước...';
+        try {
+          camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 320, height: 240 }, audio: false });
+          vid.srcObject = camStream;
+          await vid.play();
+          placeholder.classList.add('hidden');
+          vid.classList.remove('hidden');
+          overlay.classList.remove('hidden');
+          cue.textContent = '📷 Camera đang theo dõi chuyển động — Bắt đầu tập!';
+
+          canvas.width = 80;
+          canvas.height = 60;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          prevFrameData = null;
+          camMotionPeak = false;
+
+          const loop = () => {
+            if (!camStream || !gateState || gateState.mode !== 'workout') return;
+            ctx.drawImage(vid, 0, 0, 80, 60);
+            const frame = ctx.getImageData(16, 10, 48, 40).data;
+            if (prevFrameData) {
+              let diffSum = 0;
+              const len = frame.length;
+              for (let i = 0; i < len; i += 4) {
+                diffSum += Math.abs(frame[i] - prevFrameData[i]) + Math.abs(frame[i + 1] - prevFrameData[i + 1]);
+              }
+              const avgDiff = diffSum / (len / 2);
+              const threshold = Number(document.getElementById('wkCamSensSelect').value) || 32;
+              const meterPct = Math.min(100, Math.round((avgDiff / (threshold * 1.6)) * 100));
+              meter.style.width = `${meterPct}%`;
+
+              if (avgDiff > threshold) {
+                camMotionPeak = true;
+                cue.textContent = '🔥 Đang thực hiện nhịp...';
+              } else if (camMotionPeak && avgDiff < threshold * 0.52) {
+                camMotionPeak = false;
+                if (Date.now() - lastRepTimestamp > 850) {
+                  cue.textContent = '✅ Đã ghi nhận +1 nhịp!';
+                  incrementWorkoutProgress(1, false);
+                }
+              }
+            }
+            prevFrameData = new Uint8ClampedArray(frame);
+            camAnimFrame = requestAnimationFrame(loop);
+          };
+          camAnimFrame = requestAnimationFrame(loop);
+        } catch {
+          statusEl.textContent = 'Không thể truy cập Camera (chưa cấp quyền hoặc trình duyệt xem trước chặn camera). Hãy bấm nút "👆 Chạm / Nhịp" ở góc trên để tập ngay!';
+        }
+      }
+
+      // ==================== MISSION GATE LOGIC ====================
+      function pickRandomQuestion(deck, excludeIds) {
+        let pool = questions.filter((q) => (deck === 'all' || q.deck === deck) && !excludeIds.includes(q.id));
+        if (!pool.length) pool = questions.filter((q) => !excludeIds.includes(q.id));
+        if (!pool.length) pool = questions;
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
+
+      function openQuickWorkoutDemo(exerciseId) {
+        const ex = WORKOUT_CATALOG[exerciseId] || WORKOUT_CATALOG.pushup;
+        stopWorkoutEngines();
+        const modal = document.getElementById('missionModal');
+        document.getElementById('gateAppIcon').textContent = ex.icon;
+        document.getElementById('gateEyebrow').textContent = 'TẬP THỬ NHIỆM VỤ';
+        document.getElementById('gateAppTitle').textContent = ex.name;
+        document.getElementById('gateAppSub').textContent = `Mục tiêu: ${ex.defaultTarget} ${ex.unit} (tích lũy vào thống kê)`;
+
+        document.getElementById('gateQuizBody').classList.add('hidden');
+        document.getElementById('gateSuccessBody').classList.add('hidden');
+        document.getElementById('gateWorkoutBody').classList.remove('hidden');
+
+        gateState = {
+          appId: null,
+          isQuickDemo: true,
+          mode: 'workout',
+          workoutMode: 'guided',
+          exerciseId: ex.id,
+          wkTarget: ex.defaultTarget,
+          wkDone: 0,
+          afterWorkoutQuiz: false,
+        };
+        initWorkoutBodyUI(ex);
+        modal.classList.remove('hidden');
+      }
+
+      function initWorkoutBodyUI(ex) {
+        document.getElementById('wkExIcon').textContent = ex.icon;
+        document.getElementById('wkExName').textContent = ex.name;
+        document.getElementById('wkExTip').textContent = ex.tip;
+        document.getElementById('wkCueBadge').textContent = ex.cueDown;
+
+        const isPlank = ex.mode === 'timer';
+        document.getElementById('wkRepControls').classList.toggle('hidden', isPlank);
+        document.getElementById('wkPlankControls').classList.toggle('hidden', !isPlank);
+        document.getElementById('wkModeSwitch').classList.toggle('hidden', isPlank);
+        setWorkoutModeUI('guided');
+        updateWorkoutCounterUI(false);
+      }
+
+      function startQuizPhase(appId, customTargetCount = null, comboPrefix = '') {
+        const app = apps.find((x) => x.id === appId);
+        if (!app) return;
+        stopWorkoutEngines();
+        document.getElementById('gateWorkoutBody').classList.add('hidden');
+        document.getElementById('gateSuccessBody').classList.add('hidden');
+        document.getElementById('gateQuizBody').classList.remove('hidden');
+        document.getElementById('gateEyebrow').textContent = comboPrefix ? 'CHẶNG 2/2 • CÂU HỎI' : 'CỔNG NHIỆM VỤ';
+
+        const targetCount = customTargetCount || Math.max(1, Math.min(5, Number(app.reqCount) || 2));
+        gateState = {
+          appId: app.id,
+          mode: 'quiz',
+          targetCount,
+          completed: 0,
+          usedIds: [],
+          currentQ: null,
+          answered: false,
+          comboPrefix,
+        };
+        loadNextGateQuestion();
+      }
+
+      function openMissionGate(appId, forceQuiz = false) {
+        const app = apps.find((x) => x.id === appId);
+        if (!app) return;
+        stopWorkoutEngines();
+
+        const modal = document.getElementById('missionModal');
+        document.getElementById('gateAppIcon').textContent = app.icon || '📱';
+        document.getElementById('gateEyebrow').textContent = app.missionType === 'combo' ? 'CHẶNG 1/2 • TẬP LUYỆN' : 'CỔNG NHIỆM VỤ';
+        document.getElementById('gateAppTitle').textContent = `Mở khóa ${app.name}`;
+        document.getElementById('gateAppSub').textContent = `Hoàn thành nhiệm vụ để dùng tạm trong ${app.unlockMins} phút`;
+
+        document.getElementById('gateQuizBody').classList.add('hidden');
+        document.getElementById('gateWorkoutBody').classList.add('hidden');
+        document.getElementById('gateSuccessBody').classList.add('hidden');
+
+        const isWorkout = (app.missionType === 'workout' || app.missionType === 'combo' || app.missionType === 'pushup') && !forceQuiz;
+        if (isWorkout) {
+          const ex = WORKOUT_CATALOG[app.exercise || 'pushup'] || WORKOUT_CATALOG.pushup;
+          gateState = {
+            appId: app.id,
+            isQuickDemo: false,
+            mode: 'workout',
+            workoutMode: 'guided',
+            exerciseId: ex.id,
+            wkTarget: Math.max(1, Number(app.reqCount) || ex.defaultTarget),
+            wkDone: 0,
+            afterWorkoutQuiz: app.missionType === 'combo',
+          };
+          document.getElementById('gateWorkoutBody').classList.remove('hidden');
+          initWorkoutBodyUI(ex);
+          modal.classList.remove('hidden');
+          return;
+        }
+
+        modal.classList.remove('hidden');
+        startQuizPhase(app.id, forceQuiz ? 2 : null, '');
+      }
+
+      function loadNextGateQuestion() {
+        if (!gateState) return;
+        const app = apps.find((x) => x.id === gateState.appId);
+        const q = pickRandomQuestion(app ? app.deck : 'all', gateState.usedIds);
+        if (!q) {
+          showToast('Ngân hàng câu hỏi đang trống, hãy thêm ít nhất 1 câu hỏi!');
+          closeMissionGate();
+          return;
+        }
+        gateState.currentQ = q;
+        gateState.usedIds.push(q.id);
+        gateState.answered = false;
+
+        document.getElementById('gateProgressLabel').textContent = `Câu ${gateState.completed + 1} / ${gateState.targetCount}`;
+        document.getElementById('gateDeckTag').textContent = deckName(q.deck);
+        document.getElementById('gateProgressBar').style.width = `${Math.round((gateState.completed / gateState.targetCount) * 100)}%`;
+        document.getElementById('gateQuestionText').textContent = q.q;
+        document.getElementById('gateFeedbackBox').classList.add('hidden');
+        document.getElementById('nextQuizBtn').classList.add('hidden');
+
+        const optsEl = document.getElementById('gateOptionsGrid');
+        const letters = ['A', 'B', 'C', 'D'];
+        optsEl.innerHTML = q.options.map((opt, idx) => `
+          <button type="button" class="gate-opt w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700/90 text-xs sm:text-sm text-slate-200 transition flex items-start gap-2.5" data-idx="${idx}">
+            <span class="w-5 h-5 rounded-md bg-slate-800 text-sky-300 font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">${letters[idx]}</span>
+            <span>${esc(opt)}</span>
+          </button>
+        `).join('');
+
+        optsEl.querySelectorAll('.gate-opt').forEach((btn) => {
+          btn.addEventListener('click', () => handleGateAnswer(Number(btn.dataset.idx)));
+        });
+      }
+
+      function handleGateAnswer(pickedIdx) {
+        if (!gateState || gateState.answered) return;
+        gateState.answered = true;
+        const q = gateState.currentQ;
+        const isCorrect = pickedIdx === q.answer;
+        const fb = document.getElementById('gateFeedbackBox');
+        const nextBtn = document.getElementById('nextQuizBtn');
+
+        document.querySelectorAll('.gate-opt').forEach((btn) => {
+          const i = Number(btn.dataset.idx);
+          btn.disabled = true;
+          if (i === q.answer) {
+            btn.className = 'gate-opt w-full text-left px-3.5 py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/60 text-xs sm:text-sm text-emerald-100 flex items-start gap-2.5';
+          } else if (i === pickedIdx) {
+            btn.className = 'gate-opt w-full text-left px-3.5 py-2.5 rounded-xl bg-rose-500/20 border border-rose-400/60 text-xs sm:text-sm text-rose-100 flex items-start gap-2.5';
+          }
+        });
+
+        fb.classList.remove('hidden');
+        if (isCorrect) {
+          gateState.completed += 1;
+          stats.correct += 1;
+          saveLS(STORAGE_KEYS.stats, stats);
+          document.getElementById('gateProgressBar').style.width = `${Math.round((gateState.completed / gateState.targetCount) * 100)}%`;
+          fb.className = 'p-3 rounded-xl text-xs font-medium bg-emerald-500/15 border border-emerald-400/35 text-emerald-200';
+          if (gateState.completed >= gateState.targetCount) {
+            fb.textContent = '✅ Chính xác! Bạn đã hoàn thành đủ nhiệm vụ.';
+            nextBtn.textContent = '🔓 Mở khóa app ngay';
+          } else {
+            fb.textContent = '✅ Chính xác! Tiếp tục câu tiếp theo.';
+            nextBtn.textContent = 'Câu tiếp theo →';
+          }
+        } else {
+          fb.className = 'p-3 rounded-xl text-xs font-medium bg-rose-500/15 border border-rose-400/35 text-rose-200';
+          fb.textContent = `❌ Chưa đúng! Đáp án đúng là: "${q.options[q.answer]}". Hãy thử thêm 1 câu khác để mở khóa.`;
+          nextBtn.textContent = 'Thử câu khác →';
+        }
+        nextBtn.classList.remove('hidden');
+      }
+
+      function unlockGateApp(reasonNote = '') {
+        if (!gateState) return;
+        stopWorkoutEngines();
+        const app = apps.find((x) => x.id === gateState.appId);
+        if (!app) return;
+        const mins = Number(app.unlockMins) || 15;
+        app.unlockedUntil = Date.now() + mins * 60000;
+        saveLS(STORAGE_KEYS.apps, apps);
+
+        const noteText = reasonNote || gateState.comboPrefix || 'vượt cổng câu hỏi';
+        stats.unlocks += 1;
+        stats.minutes += mins;
+        stats.logs.unshift({
+          time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+          text: `Đã mở khóa ${app.name} (${mins} phút) — ${noteText}.`,
+        });
+        stats.logs = stats.logs.slice(0, 20);
+        saveLS(STORAGE_KEYS.stats, stats);
+
+        playChime('unlock');
+        renderApps();
+
+        document.getElementById('gateQuizBody').classList.add('hidden');
+        document.getElementById('gateWorkoutBody').classList.add('hidden');
+        document.getElementById('gateSuccessBody').classList.remove('hidden');
+        document.getElementById('gateSuccessTitle').textContent = `Đã mở khóa ${app.name}!`;
+        document.getElementById('gateSuccessDesc').textContent = `Bạn có ${mins} phút sử dụng. Hết giờ hệ thống sẽ tự động khóa lại.`;
+        const link = document.getElementById('gateLaunchLink');
+        link.href = app.url || 'https://www.tiktok.com';
+        link.textContent = `🚀 Mở ${app.name} ngay`;
+      }
+
+      function closeMissionGate() {
+        stopWorkoutEngines();
+        document.getElementById('missionModal').classList.add('hidden');
+        gateState = null;
+      }
+
+      // ==================== QUESTION BANK LOGIC ====================
+      function renderQuestionBank() {
+        document.getElementById('bankCountBadge').textContent = String(questions.length);
+        const listEl = document.getElementById('questionBankList');
+        const filtered = questions.filter((q) => deckFilter === 'all' || q.deck === deckFilter);
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="text-center py-6 text-xs text-slate-400">Chưa có câu hỏi nào trong chủ đề này.</div>`;
+          return;
+        }
+        const letters = ['A', 'B', 'C', 'D'];
+        listEl.innerHTML = filtered.map((q) => `
+          <div class="p-3 rounded-xl bg-slate-900/75 border border-slate-800 flex items-start justify-between gap-3">
+            <div class="min-w-0 space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-400/25">${esc(deckName(q.deck))}</span>
+                <span class="text-xs sm:text-sm font-bold text-white">${esc(q.q)}</span>
+              </div>
+              <div class="text-xs text-emerald-300">Đáp án đúng (${letters[q.answer]}): ${esc(q.options[q.answer] || '')}</div>
+            </div>
+            <button type="button" class="del-q-btn px-2 py-1 rounded-lg text-xs text-rose-300 hover:bg-rose-500/15 transition shrink-0" data-qid="${esc(q.id)}">Xóa</button>
+          </div>
+        `).join('');
+
+        listEl.querySelectorAll('.del-q-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (questions.length <= 1) {
+              showToast('Cần giữ lại ít nhất 1 câu hỏi trong ngân hàng.');
+              return;
+            }
+            questions = questions.filter((x) => x.id !== btn.dataset.qid);
+            saveLS(STORAGE_KEYS.questions, questions);
+            renderQuestionBank();
+            showToast('Đã xóa câu hỏi.');
+          });
+        });
+      }
+
+      // ==================== ADD / EDIT APP MODAL ====================
+      function syncAppFormMissionFields() {
+        const mType = document.getElementById('appMissionType').value;
+        const exId = document.getElementById('appExerciseSelect').value;
+        const ex = WORKOUT_CATALOG[exId] || WORKOUT_CATALOG.pushup;
+        const showEx = mType === 'workout' || mType === 'combo';
+        const showDeck = mType === 'quiz' || mType === 'combo';
+        document.getElementById('appExerciseRow').classList.toggle('hidden', !showEx);
+        document.getElementById('appDeckCol').classList.toggle('hidden', !showDeck);
+        document.getElementById('appReqCountLabel').textContent = showEx
+          ? (ex.mode === 'timer' ? 'Số giây giữ Plank' : `Số ${ex.unit} ${ex.shortName}`)
+          : 'Số câu hỏi cần đúng';
+      }
+
+      function openAppFormModal(appId = null) {
+        const modal = document.getElementById('appFormModal');
+        const delBtn = document.getElementById('deleteAppBtn');
+        const formTitle = document.getElementById('appFormTitle');
+
+        if (appId) {
+          const app = apps.find((x) => x.id === appId);
+          if (!app) return;
+          formTitle.textContent = `Cài đặt ${app.name}`;
+          document.getElementById('editAppId').value = app.id;
+          document.getElementById('appIconInput').value = app.icon || '📱';
+          document.getElementById('appNameInput').value = app.name;
+          document.getElementById('appUrlInput').value = app.url || '';
+          document.getElementById('appMissionType').value = app.missionType === 'pushup' ? 'workout' : (app.missionType || 'quiz');
+          document.getElementById('appExerciseSelect').value = app.exercise || 'pushup';
+          document.getElementById('appUnlockMins').value = String(app.unlockMins || 15);
+          document.getElementById('appReqCount').value = String(app.reqCount || 15);
+          document.getElementById('appDeckSelect').value = app.deck || 'all';
+          delBtn.classList.remove('hidden');
+        } else {
+          formTitle.textContent = 'Thêm ứng dụng quản lý';
+          document.getElementById('manageAppForm').reset();
+          document.getElementById('editAppId').value = '';
+          document.getElementById('appIconInput').value = '📱';
+          document.getElementById('appMissionType').value = 'workout';
+          document.getElementById('appExerciseSelect').value = 'pushup';
+          document.getElementById('appUnlockMins').value = '15';
+          document.getElementById('appReqCount').value = '15';
+          delBtn.classList.add('hidden');
+        }
+        syncAppFormMissionFields();
+        modal.classList.remove('hidden');
+      }
+
+      function closeAppFormModal() {
+        document.getElementById('appFormModal').classList.add('hidden');
+      }
+
+      // ==================== STATS & LOGS ====================
+      function renderStatsAndLogs() {
+        const wk = stats.workouts || {};
+        const totalReps = (wk.pushup || 0) + (wk.situp || 0) + (wk.pullup || 0) + (wk.squat || 0) + (wk.jumping_jack || 0);
+        document.getElementById('statUnlocks').textContent = String(stats.unlocks || 0);
+        document.getElementById('statReps').textContent = String(totalReps);
+        document.getElementById('statCorrect').textContent = String(stats.correct || 0);
+        document.getElementById('statResisted').textContent = String(stats.resisted || 0);
+        document.getElementById('statMinutesPill').textContent = `Tổng thời gian mở: ${stats.minutes || 0}p`;
+
+        document.getElementById('workoutStatsGrid').innerHTML = Object.values(WORKOUT_CATALOG).map((ex) => `
+          <div class="p-3 rounded-xl bg-slate-900/75 border border-slate-800 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white truncate">${ex.icon} ${esc(ex.shortName)}</div>
+              <div class="text-[11px] text-slate-400">Tích lũy</div>
+            </div>
+            <div class="text-sm font-extrabold text-sky-300 shrink-0">${wk[ex.id] || 0} ${ex.unit}</div>
+          </div>
+        `).join('');
+
+        const logEl = document.getElementById('historyLogList');
+        if (!stats.logs || !stats.logs.length) {
+          logEl.innerHTML = `<div class="py-3 text-center text-slate-500">Chưa có hoạt động nào. Hãy thử bấm vào một ứng dụng ở tab Ứng dụng!</div>`;
+        } else {
+          logEl.innerHTML = stats.logs.map((l) => `
+            <div class="px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-between gap-2">
+              <span class="text-slate-200">${esc(l.text)}</span>
+              <span class="text-[11px] text-slate-500 shrink-0">${esc(l.time)}</span>
+            </div>
+          `).join('');
+        }
+      }
+
+      // ==================== EVENT BINDINGS ====================
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        btn.addEventListener('click', () => switchView(btn.dataset.view));
+      });
+
+      document.getElementById('soundToggleBtn').addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        saveLS(STORAGE_KEYS.sound, soundEnabled);
+        updateSoundButton();
+        showToast(soundEnabled ? '🔊 Đã bật âm thanh nhắc nhở' : '🔇 Đã tắt âm thanh');
+      });
+
+      document.querySelectorAll('.app-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          appFilter = btn.dataset.filter;
+          document.querySelectorAll('.app-filter-btn').forEach((b) => {
+            const act = b === btn;
+            b.className = act
+              ? 'app-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30'
+              : 'app-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800/80 text-slate-400 border border-slate-700';
+          });
+          renderApps();
+        });
+      });
+
+      document.getElementById('lockAllNowBtn').addEventListener('click', () => {
+        apps.forEach((a) => { a.unlockedUntil = 0; });
+        saveLS(STORAGE_KEYS.apps, apps);
+        renderApps();
+        showToast('🔒 Đã khóa lại toàn bộ ứng dụng!');
+      });
+
+      document.getElementById('closeGateBtn').addEventListener('click', closeMissionGate);
+      document.getElementById('doneGateBtn').addEventListener('click', closeMissionGate);
+
+      // Workout Controls
+      document.querySelectorAll('.wk-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setWorkoutModeUI(btn.dataset.wmode));
+      });
+
+      document.getElementById('wkTapRepBtn').addEventListener('click', () => {
+        if (!gateState || gateState.mode !== 'workout') return;
+        const ex = WORKOUT_CATALOG[gateState.exerciseId] || WORKOUT_CATALOG.pushup;
+        document.getElementById('wkCueBadge').textContent = ex.cueUp;
+        incrementWorkoutProgress(1, false);
+      });
+
+      document.getElementById('wkUndoRepBtn').addEventListener('click', () => {
+        if (!gateState || gateState.mode !== 'workout') return;
+        gateState.wkDone = Math.max(0, gateState.wkDone - 1);
+        updateWorkoutCounterUI(false);
+      });
+
+      document.getElementById('wkAutoPacerBtn').addEventListener('click', () => {
+        if (!gateState || gateState.mode !== 'workout') return;
+        const btn = document.getElementById('wkAutoPacerBtn');
+        if (pacerTimer) {
+          clearInterval(pacerTimer);
+          pacerTimer = null;
+          btn.textContent = '⏱️ Bật máy nhịp tự đếm';
+          document.getElementById('wkCueBadge').textContent = 'Đã tạm dừng máy nhịp';
+          return;
+        }
+        const ex = WORKOUT_CATALOG[gateState.exerciseId] || WORKOUT_CATALOG.pushup;
+        btn.textContent = '⏸ Dừng máy nhịp';
+        let phaseDown = true;
+        document.getElementById('wkCueBadge').textContent = ex.cueDown;
+        pacerTimer = setInterval(() => {
+          if (!gateState || gateState.mode !== 'workout') {
+            clearInterval(pacerTimer);
+            pacerTimer = null;
+            return;
+          }
+          if (phaseDown) {
+            document.getElementById('wkCueBadge').textContent = ex.cueUp;
+            incrementWorkoutProgress(1, true);
+          } else {
+            document.getElementById('wkCueBadge').textContent = ex.cueDown;
+          }
+          phaseDown = !phaseDown;
+        }, Math.round(ex.repMs / 2));
+      });
+
+      document.getElementById('wkPlankToggleBtn').addEventListener('click', () => {
+        if (!gateState || gateState.mode !== 'workout') return;
+        const btn = document.getElementById('wkPlankToggleBtn');
+        if (plankTimer) {
+          clearInterval(plankTimer);
+          plankTimer = null;
+          btn.textContent = '▶ Tiếp tục giữ Plank';
+          document.getElementById('wkCueBadge').textContent = 'Đã tạm dừng đồng hồ Plank';
+          return;
+        }
+        const ex = WORKOUT_CATALOG.plank;
+        btn.textContent = '⏸ Tạm dừng Plank';
+        document.getElementById('wkCueBadge').textContent = ex.cueUp;
+        plankTimer = setInterval(() => {
+          if (!gateState || gateState.mode !== 'workout') {
+            clearInterval(plankTimer);
+            plankTimer = null;
+            return;
+          }
+          incrementWorkoutProgress(1, true);
+        }, 1000);
+      });
+
+      document.getElementById('wkStartCamBtn').addEventListener('click', startCameraMotionCounter);
+
+      // Spacebar shortcut for Workout reps
+      document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && gateState && gateState.mode === 'workout' && gateState.workoutMode === 'guided') {
+          const ex = WORKOUT_CATALOG[gateState.exerciseId];
+          if (ex && ex.mode === 'rep') {
+            e.preventDefault();
+            document.getElementById('wkCueBadge').textContent = ex.cueUp;
+            incrementWorkoutProgress(1, false);
+          }
+        }
+      });
+
+      document.getElementById('switchToQuizFallbackBtn').addEventListener('click', () => {
+        if (!gateState) return;
+        if (gateState.isQuickDemo) {
+          closeMissionGate();
+          showToast('Đây là chế độ tập thử nhanh. Hãy chọn 1 app để đổi sang câu hỏi.');
+          return;
+        }
+        openMissionGate(gateState.appId, true);
+      });
+
+      function handleResist() {
+        const app = gateState && gateState.appId ? apps.find((x) => x.id === gateState.appId) : null;
+        stats.resisted += 1;
+        stats.logs.unshift({
+          time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+          text: `✋ Đã dừng lại kịp, không mở ${app ? app.name : 'ứng dụng'}.`,
+        });
+        stats.logs = stats.logs.slice(0, 20);
+        saveLS(STORAGE_KEYS.stats, stats);
+        closeMissionGate();
+        showToast('👏 Tuyệt vời! Bạn vừa giữ vững sự tập trung.');
+      }
+
+      document.getElementById('resistAppBtn').addEventListener('click', handleResist);
+      document.getElementById('resistWorkoutBtn').addEventListener('click', handleResist);
+
+      document.getElementById('nextQuizBtn').addEventListener('click', () => {
+        if (!gateState) return;
+        if (gateState.completed >= gateState.targetCount) {
+          unlockGateApp();
+        } else {
+          loadNextGateQuestion();
+        }
+      });
+
+      document.getElementById('simulateExpireBtn').addEventListener('click', () => {
+        if (!gateState) return;
+        const app = apps.find((x) => x.id === gateState.appId);
+        if (!app) return;
+        app.unlockedUntil = Date.now() + 5000;
+        saveLS(STORAGE_KEYS.apps, apps);
+        closeMissionGate();
+        renderApps();
+        showToast(`⏩ Đã đặt ${app.name} còn 5 giây để bạn xem tự động khóa lại!`);
+      });
+
+      document.getElementById('openAddAppBtn').addEventListener('click', () => openAppFormModal(null));
+      document.getElementById('closeAppFormBtn').addEventListener('click', closeAppFormModal);
+      document.getElementById('cancelAppFormBtn').addEventListener('click', closeAppFormModal);
+      document.getElementById('appMissionType').addEventListener('change', syncAppFormMissionFields);
+      document.getElementById('appExerciseSelect').addEventListener('change', () => {
+        syncAppFormMissionFields();
+        const ex = WORKOUT_CATALOG[document.getElementById('appExerciseSelect').value];
+        if (ex) document.getElementById('appReqCount').value = String(ex.defaultTarget);
+      });
+
+      document.getElementById('manageAppForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('editAppId').value;
+        const payload = {
+          icon: document.getElementById('appIconInput').value.trim() || '📱',
+          name: document.getElementById('appNameInput').value.trim(),
+          url: document.getElementById('appUrlInput').value.trim() || 'https://example.com',
+          missionType: document.getElementById('appMissionType').value,
+          exercise: document.getElementById('appExerciseSelect').value || 'pushup',
+          unlockMins: Number(document.getElementById('appUnlockMins').value) || 15,
+          reqCount: Math.max(1, Number(document.getElementById('appReqCount').value) || 15),
+          deck: document.getElementById('appDeckSelect').value || 'all',
+        };
+        if (editId) {
+          const idx = apps.findIndex((x) => x.id === editId);
+          if (idx >= 0) apps[idx] = { ...apps[idx], ...payload };
+          showToast(`Đã cập nhật ${payload.name}`);
+        } else {
+          apps.push({ id: 'app_' + Date.now().toString(36), ...payload, unlockedUntil: 0 });
+          showToast(`Đã thêm ${payload.name} vào trình quản lý`);
+        }
+        saveLS(STORAGE_KEYS.apps, apps);
+        closeAppFormModal();
+        renderApps();
+      });
+
+      document.getElementById('deleteAppBtn').addEventListener('click', () => {
+        const editId = document.getElementById('editAppId').value;
+        if (!editId) return;
+        apps = apps.filter((x) => x.id !== editId);
+        saveLS(STORAGE_KEYS.apps, apps);
+        closeAppFormModal();
+        renderApps();
+        showToast('Đã xóa ứng dụng khỏi danh sách.');
+      });
+
+      document.getElementById('addQuestionForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const newQ = {
+          id: 'q_' + Date.now().toString(36),
+          deck: document.getElementById('qDeckInput').value,
+          q: document.getElementById('qTextInput').value.trim(),
+          options: [
+            document.getElementById('qOpt0').value.trim(),
+            document.getElementById('qOpt1').value.trim(),
+            document.getElementById('qOpt2').value.trim(),
+            document.getElementById('qOpt3').value.trim(),
+          ],
+          answer: Number(document.getElementById('qAnswerSelect').value) || 0,
+        };
+        questions.unshift(newQ);
+        saveLS(STORAGE_KEYS.questions, questions);
+        e.target.reset();
+        renderQuestionBank();
+        showToast('✅ Đã lưu câu hỏi mới vào ngân hàng!');
+      });
+
+      document.querySelectorAll('.deck-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          deckFilter = btn.dataset.deck;
+          document.querySelectorAll('.deck-filter-btn').forEach((b) => {
+            const act = b === btn;
+            b.className = act
+              ? 'deck-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30'
+              : 'deck-filter-btn px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700';
+          });
+          renderQuestionBank();
+        });
+      });
+
+      document.getElementById('exportBankBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(questions, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'focusgate-questions.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('📤 Đã xuất file JSON ngân hàng câu hỏi.');
+      });
+
+      document.getElementById('importBankInput').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          if (!Array.isArray(parsed)) throw new Error('File không đúng định dạng mảng JSON');
+          let added = 0;
+          parsed.forEach((item, idx) => {
+            if (item && item.q && Array.isArray(item.options) && item.options.length >= 2) {
+              questions.unshift({
+                id: item.id || ('imp_' + Date.now().toString(36) + '_' + idx),
+                deck: item.deck || 'custom',
+                q: String(item.q),
+                options: item.options.slice(0, 4).map(String),
+                answer: Number(item.answer) || 0,
+              });
+              added++;
+            }
+          });
+          saveLS(STORAGE_KEYS.questions, questions);
+          renderQuestionBank();
+          showToast(`📥 Đã nhập ${added} câu hỏi thành công!`);
+        } catch (err) {
+          showToast('❌ Không đọc được file JSON: ' + err.message);
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      document.querySelectorAll('.os-guide-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const isIos = btn.dataset.os === 'ios';
+          document.getElementById('guideIos').classList.toggle('hidden', !isIos);
+          document.getElementById('guideAndroid').classList.toggle('hidden', isIos);
+          document.querySelectorAll('.os-guide-btn').forEach((b) => {
+            const act = b === btn;
+            b.className = act
+              ? 'os-guide-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30'
+              : 'os-guide-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700';
+          });
+        });
+      });
+
+      document.getElementById('resetStatsBtn').addEventListener('click', () => {
+        stats = JSON.parse(JSON.stringify(DEFAULT_STATS));
+        saveLS(STORAGE_KEYS.stats, stats);
+        renderStatsAndLogs();
+        showToast('Đã đặt lại thống kê.');
+      });
+
+      // Init
+      updateSoundButton();
+      document.getElementById('bankCountBadge').textContent = String(questions.length);
+      renderQuickWorkoutChips();
+      renderApps();
+
+      // Deep-link support (?open=tiktok) for iOS Shortcuts / Android MacroDroid
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const openId = params.get('open');
+        if (openId) {
+          const target = apps.find((a) => a.id.toLowerCase() === openId.toLowerCase());
+          if (target && target.unlockedUntil <= Date.now()) {
+            openMissionGate(target.id);
+          }
+        }
+      } catch {}
+    })();
+  </script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

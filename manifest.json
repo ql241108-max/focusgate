@@ -1,0 +1,10 @@
+{
+  "name": "FocusGate — Nhiệm Vụ Mở Khóa App",
+  "short_name": "FocusGate",
+  "description": "Tập luyện thể chất (Hít đất, Gập bụng, Kéo xà, Squat, Jumping Jacks, Plank) hoặc trả lời câu hỏi trước khi mở app trên điện thoại.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "orientation": "portrait"
+}
