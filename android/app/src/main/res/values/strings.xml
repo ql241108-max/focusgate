@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">FocusGate</string>
+    <string name="accessibility_service_desc">Cho phép FocusGate phát hiện khi bạn mở ứng dụng bị khóa và hiện màn hình nhiệm vụ tập luyện / câu hỏi trước khi cho phép sử dụng.</string>
+</resources>

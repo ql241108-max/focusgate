@@ -1274,6 +1274,14 @@
         playChime('unlock');
         renderApps();
 
+        // Native Android APK bridge: unlock the real app for `mins` minutes immediately
+        if (window.AndroidBridge && typeof window.AndroidBridge.unlockCurrentApp === 'function') {
+          try {
+            window.AndroidBridge.unlockCurrentApp(mins);
+            return;
+          } catch {}
+        }
+
         document.getElementById('gateQuizBody').classList.add('hidden');
         document.getElementById('gateWorkoutBody').classList.add('hidden');
         document.getElementById('gateSuccessBody').classList.remove('hidden');
@@ -1288,6 +1296,12 @@
         stopWorkoutEngines();
         document.getElementById('missionModal').classList.add('hidden');
         gateState = null;
+        try {
+          const isNativeLock = new URLSearchParams(window.location.search).get('nativeLock') === '1';
+          if (isNativeLock && window.AndroidBridge && typeof window.AndroidBridge.goHome === 'function') {
+            window.AndroidBridge.goHome();
+          }
+        } catch {}
       }
 
       // ==================== QUESTION BANK LOGIC ====================
@@ -1725,14 +1739,43 @@
       renderQuickWorkoutChips();
       renderApps();
 
-      // Deep-link support (?open=tiktok) for iOS Shortcuts / Android MacroDroid
+      // Deep-link & Native Android APK Lock support (?open=tiktok or ?nativeLock=1&pkg=...&appName=...)
       try {
         const params = new URLSearchParams(window.location.search);
-        const openId = params.get('open');
-        if (openId) {
-          const target = apps.find((a) => a.id.toLowerCase() === openId.toLowerCase());
-          if (target && target.unlockedUntil <= Date.now()) {
-            openMissionGate(target.id);
+        const isNativeLock = params.get('nativeLock') === '1';
+        const nativePkg = params.get('pkg') || '';
+        const nativeName = params.get('appName') || nativePkg;
+        if (isNativeLock && nativePkg) {
+          let target = apps.find(
+            (a) =>
+              a.id === `native_${nativePkg}` ||
+              a.name.toLowerCase() === nativeName.toLowerCase()
+          );
+          if (!target) {
+            target = {
+              id: `native_${nativePkg}`,
+              name: nativeName,
+              icon: '🔒',
+              url: '',
+              missionType: 'workout',
+              exerciseId: 'pushup',
+              reqCount: 15,
+              deck: 'all',
+              unlockMins: 15,
+              unlockedUntil: 0,
+            };
+            apps.unshift(target);
+            saveLS(STORAGE_KEYS.apps, apps);
+            renderApps();
+          }
+          openMissionGate(target.id);
+        } else {
+          const openId = params.get('open');
+          if (openId) {
+            const target = apps.find((a) => a.id.toLowerCase() === openId.toLowerCase());
+            if (target && target.unlockedUntil <= Date.now()) {
+              openMissionGate(target.id);
+            }
           }
         }
       } catch {}
